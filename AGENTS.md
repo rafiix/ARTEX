@@ -45,3 +45,42 @@ the fork for these points:
 Take upstream improvements to those files otherwise. Prefer adding new files
 over editing upstream files, so later upstream merges stay small. Do not
 rewrite `main`; put fork changes on `kali-toolbox`.
+
+## Working rules for this fork
+
+- **Scope:** work only in `rafiix/ARTEX`. Never push, open pull requests or
+  issues, or publish anything to upstream `BaaRai/ARTEX` or any other repo.
+- **`main`:** mirrors an exact upstream release (currently v0.7.3,
+  `13afe834`). Update it only by fast-forward to an upstream release tag,
+  exactly that release and nothing beyond. Never commit fork changes to
+  `main`. Fork work lives on `kali-toolbox` (the default branch).
+- **Other branches:** don't touch them unless the owner asks. `main` and
+  `kali-toolbox` are protected by rulesets (no deletion, no force-push).
+  Never force-push or rewrite history; sync upstream with fast-forward or
+  merge.
+- **Release flow:** merge the upstream release into `kali-toolbox`, bump the
+  `ARTEX_IMAGE_TAG` default in `docker-compose.ghcr.yml` (and
+  `docker-compose.ghcr-fork.yml`) to the fork version, and test. Then the
+  owner tags `vX.Y.Z.N` (for example `v0.7.3.1`) on `kali-toolbox`, and
+  `release.yml` publishes to `ghcr.io/rafiix`. Agents don't create tags
+  unless asked.
+- **Keep merges easy:** prefer additive files (`deploy/kali/`,
+  `deploy/searxng/`, `docker-compose.*.yml` overrides, `docs/*`, `scripts/`)
+  over editing upstream files. Upstream files changed by the fork, keep
+  their diffs minimal:
+  - `.github/workflows/release.yml` (images to `ghcr.io/rafiix`,
+    `fork-images` job, warning-only anonymous-pull checks)
+  - `docker-compose.ghcr.yml` (`ghcr.io/rafiix` images, default tag)
+  - `.env.example` (added notes only)
+  - `AGENTS.md` and `CLAUDE.md` (fork notes)
+- **Supply chain:** pin base images by digest, GitHub Actions by full commit
+  SHA, and verify downloaded tarballs and binaries by checksum. Use
+  `npm ci --ignore-scripts`. No `curl | sh`.
+- **Security posture:** don't weaken the sandbox (`ARTEX_SANDBOX=required`,
+  uid 10001, read-only rootfs, CapDrop ALL, no-new-privileges, internal
+  network + egress proxy). Minimize internet access. The LLM comes from an
+  external Ollama server and search from the owner's own SearXNG. Never
+  hardcode IPs or hosts (use placeholders or `.env`), and keep secrets out of
+  the repo.
+- **Kali images:** non-GPU and non-GUI packages only; published for amd64
+  only.
