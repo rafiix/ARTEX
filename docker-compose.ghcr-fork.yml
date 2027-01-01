@@ -1,20 +1,20 @@
 # kali-toolbox: run ARTEX from the images published by this fork to
-# ghcr.io/rafiix (workflow .github/workflows/fork-images.yml, tags like 0.7.3.1).
-# Overlay on top of the upstream docker-compose.ghcr.yml; it replaces the
-# ghcr.io/baarai image references and adds the Kali and SearXNG pieces, so no
-# local build is needed:
+# ghcr.io/rafiix (release workflow .github/workflows/release.yml, tags like
+# v0.7.3.1). Overlay on top of docker-compose.ghcr.yml, which already points to
+# the ghcr.io/rafiix stock images; this overlay switches the worker to the Kali
+# worker and adds the Kali MCP and SearXNG pieces, so no local build is needed:
 #
 #   docker compose -f docker-compose.ghcr.yml -f docker-compose.ghcr-fork.yml --profile build-only pull
 #   docker compose -f docker-compose.ghcr.yml -f docker-compose.ghcr-fork.yml up -d
 #
 # The pull line also fetches the Kali worker, the egress proxy and the Kali MCP
 # image, which the runner starts per task (a plain pull skips them).
-# Version: ARTEX_FORK_IMAGE_TAG in .env (default 0.7.3.1). This is separate from
-# ARTEX_IMAGE_TAG, which belongs to the upstream ghcr.io/baarai images.
+# Version: ARTEX_IMAGE_TAG in .env (default 0.7.3.1), the same variable as in
+# docker-compose.ghcr.yml.
 # See docs/FORK_IMAGES.md.
 services:
   artex:
-    image: ghcr.io/rafiix/artex:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
+    image: ghcr.io/rafiix/artex:${ARTEX_IMAGE_TAG:-0.7.3.1}
     networks:
       - default
       - runner-net
@@ -23,11 +23,11 @@ services:
       - searxng-mcp
 
   artex-runner:
-    image: ghcr.io/rafiix/artex-runner:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
+    image: ghcr.io/rafiix/artex-runner:${ARTEX_IMAGE_TAG:-0.7.3.1}
     environment:
       # Kali worker instead of the stock worker.
-      ARTEX_WORKER_IMAGE: ghcr.io/rafiix/artex-worker-kali:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
-      ARTEX_EGRESS_PROXY_IMAGE: ghcr.io/rafiix/artex-egress-proxy:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
+      ARTEX_WORKER_IMAGE: ghcr.io/rafiix/artex-worker-kali:${ARTEX_IMAGE_TAG:-0.7.3.1}
+      ARTEX_EGRESS_PROXY_IMAGE: ghcr.io/rafiix/artex-egress-proxy:${ARTEX_IMAGE_TAG:-0.7.3.1}
       ARTEX_MCP_PROFILES_FILE: /etc/artex/mcp-profiles.json
     volumes:
       # Same mounts as docker-compose.ghcr.yml (a volumes list is replaced by an
@@ -39,21 +39,21 @@ services:
 
   # Images the runner instantiates per task (profile build-only, as upstream).
   artex-worker:
-    image: ghcr.io/rafiix/artex-worker-kali:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
+    image: ghcr.io/rafiix/artex-worker-kali:${ARTEX_IMAGE_TAG:-0.7.3.1}
     profiles: ["build-only"]
 
   artex-egress-proxy:
-    image: ghcr.io/rafiix/artex-egress-proxy:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
+    image: ghcr.io/rafiix/artex-egress-proxy:${ARTEX_IMAGE_TAG:-0.7.3.1}
     profiles: ["build-only"]
 
   # Kali MCP image used by the kali / hexstrike profiles.
   artex-mcp-kali:
-    image: ghcr.io/rafiix/artex-mcp-kali:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
+    image: ghcr.io/rafiix/artex-mcp-kali:${ARTEX_IMAGE_TAG:-0.7.3.1}
     profiles: ["build-only"]
 
   # SearXNG MCP server and relay, same settings as docker-compose.searxng.yml.
   searxng-mcp:
-    image: ghcr.io/rafiix/artex-mcp-searxng:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
+    image: ghcr.io/rafiix/artex-mcp-searxng:${ARTEX_IMAGE_TAG:-0.7.3.1}
     environment:
       SEARXNG_URL: http://searxng-relay:8080
       MCP_HTTP_PORT: "3000"
@@ -73,7 +73,7 @@ services:
     restart: unless-stopped
 
   searxng-relay:
-    image: ghcr.io/rafiix/artex-searxng-relay:${ARTEX_FORK_IMAGE_TAG:-0.7.3.1}
+    image: ghcr.io/rafiix/artex-searxng-relay:${ARTEX_IMAGE_TAG:-0.7.3.1}
     environment:
       SEARXNG_UPSTREAM_HOST: ${SEARXNG_UPSTREAM_HOST:?Set SEARXNG_UPSTREAM_HOST in .env to your SearXNG host (IP or name)}
       SEARXNG_UPSTREAM_PORT: ${SEARXNG_UPSTREAM_PORT:-8080}

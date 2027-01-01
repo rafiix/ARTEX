@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # kali-toolbox: build the fork's container images (amd64) and, only when
-# PUSH=1, publish them to GHCR. Called by .github/workflows/fork-images.yml.
+# PUSH=1, publish them to GHCR. Called by the fork-images job of .github/workflows/release.yml.
 #
 #   IMAGE_PREFIX  registry/owner prefix, e.g. ghcr.io/rafiix (required)
 #   IMAGE_TAG     version tag, e.g. 0.7.3.1 (required)
-#   PUSH          1 = push IMAGE_TAG, latest and sha-<commit>; anything else = build only
+#   PUSH          1 = push IMAGE_TAG, latest and EXTRA_TAGS; anything else = build only
+#
+# The stock images (artex, artex-runner, artex-worker, artex-egress-proxy) are
+# published by the upstream jobs of release.yml as multi-arch images. This
+# script builds them only as the base of the Kali images and never pushes them,
+# so it cannot replace those multi-arch manifests with an amd64-only image.
 #   EXTRA_TAGS    optional space-separated extra tags (push only)
 #   ARTEX_VERSION / ARTEX_REVISION  labels passed to the upstream Dockerfiles
 set -euo pipefail
@@ -49,13 +54,9 @@ disk start
 
 # 1. Stock images, same Dockerfiles as the upstream release workflow.
 build artex              -f Dockerfile
-publish artex
 build artex-runner       -f Dockerfile.runner
-publish artex-runner
 build artex-worker       -f Dockerfile.worker
-publish artex-worker
 build artex-egress-proxy -f Dockerfile.egress-proxy
-publish artex-egress-proxy
 build artex-mcp-runtime  -f Dockerfile.mcp-rea --target runtime
 publish artex-mcp-runtime
 

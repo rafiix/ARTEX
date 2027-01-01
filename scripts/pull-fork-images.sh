@@ -4,9 +4,9 @@
 # Run from the directory with the compose files and .env. See docs/FORK_IMAGES.md.
 set -euo pipefail
 
-tag="${ARTEX_FORK_IMAGE_TAG:-}"
+tag="${ARTEX_IMAGE_TAG:-}"
 if [ -z "$tag" ] && [ -f .env ]; then
-  tag="$(sed -nE 's/^[[:space:]]*ARTEX_FORK_IMAGE_TAG=([^[:space:]#]+).*/\1/p' .env | tail -n1)"
+  tag="$(sed -nE 's/^[[:space:]]*ARTEX_IMAGE_TAG=([^[:space:]#]+).*/\1/p' .env | tail -n1)"
 fi
 tag="${tag:-0.7.3.1}"
 

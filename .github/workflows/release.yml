@@ -6,6 +6,11 @@ on:
   # Release and the image push are gated on github.event_name == 'push'.
   workflow_dispatch:
 
+# kali-toolbox fork (rafiix/ARTEX): images go to ghcr.io/<owner>/... of the
+# repository that runs the workflow (ghcr.io/rafiix), not to ghcr.io/baarai.
+# The fork-images job below also builds the Kali and SearXNG images of this
+# branch. See docs/FORK_IMAGES.md and AGENTS.md.
+
 permissions:
   contents: read
 
@@ -18,7 +23,11 @@ jobs:
       - name: Verify docker-compose.ghcr.yml tag pin matches release tag
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         shell: bash
+        env:
+          # GHCR repository paths are lowercase.
+          OWNER_RAW: ${{ github.repository_owner }}
         run: |
+          owner="$(printf '%s' "$OWNER_RAW" | tr '[:upper:]' '[:lower:]')"
           want="${GITHUB_REF_NAME#v}"
           tags="$(grep -oE 'ARTEX_IMAGE_TAG:-[^}]+' docker-compose.ghcr.yml || true)"
           if [ -z "$tags" ]; then
@@ -39,7 +48,7 @@ jobs:
                 exit 1
                 ;;
             esac
-          done < <(grep -E '^[[:space:]]*[^#]*ghcr\.io/baarai/artex' docker-compose.ghcr.yml || true)
+          done < <(grep -E "^[[:space:]]*[^#]*ghcr\.io/${owner}/artex" docker-compose.ghcr.yml || true)
           echo "Verified docker-compose.ghcr.yml pins ${want}"
 
   # ① Frontend static export (once), reused by the cross-compiled platform builds
@@ -217,7 +226,7 @@ jobs:
       - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         id: meta
         with:
-          images: ghcr.io/baarai/artex-${{ matrix.name }}
+          images: ghcr.io/${{ github.repository_owner }}/artex-${{ matrix.name }}
           tags: |
             type=ref,event=tag
             type=semver,pattern={{version}}
@@ -237,9 +246,13 @@ jobs:
           sbom: true
       - name: Verify the image pulls anonymously
         if: github.event_name == 'push'
+        env:
+          # GHCR repository paths are lowercase.
+          OWNER_RAW: ${{ github.repository_owner }}
         run: |
+          owner="$(printf '%s' "$OWNER_RAW" | tr '[:upper:]' '[:lower:]')"
           tag="${GITHUB_REF_NAME}"
-          image="ghcr.io/baarai/artex-${{ matrix.name }}:${tag}"
+          image="ghcr.io/${owner}/artex-${{ matrix.name }}:${tag}"
           cfg="$(mktemp -d)"
           for attempt in 1 2 3; do
             if DOCKER_CONFIG="$cfg" docker manifest inspect "$image" >/dev/null; then
@@ -247,8 +260,9 @@ jobs:
             fi
             sleep 10
           done
-          echo "anonymous pull of $image is denied; set the package visibility to Public" >&2
-          exit 1
+          # kali-toolbox fork: packages are private by default and may stay
+          # private (pull with docker login), so only warn.
+          echo "::warning::anonymous pull of $image is denied; the package is private. Log in with docker login ghcr.io, or set its visibility to Public"
       # The Dockerfile runtime stages fail closed on a wrong-architecture binary
       # (#1589), but check the published manifest too: pull each platform and read
       # the ELF machine at offset 18 (little-endian; amd64 is 3e00, arm64 is b700).
@@ -257,7 +271,7 @@ jobs:
       - name: Verify each published platform's binary architecture
         if: github.event_name == 'push' && matrix.verify_bin != ''
         env:
-          IMAGE: ghcr.io/baarai/artex-${{ matrix.name }}:${{ github.ref_name }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/artex-${{ matrix.name }}:${{ github.ref_name }}
           BIN: ${{ matrix.verify_bin }}
         run: |
           for spec in linux/amd64:3e00 linux/arm64:b700; do
@@ -339,5 +353,46 @@ jobs:
             fi
             sleep 10
           done
-          echo "anonymous pull of ghcr.io/${repo}:${tag} is denied; set the package visibility to Public" >&2
-          exit 1
+          # kali-toolbox fork: see the sandbox-images job; only warn.
+          echo "::warning::anonymous pull of ghcr.io/${repo}:${tag} is denied; the package is private. Log in with docker login ghcr.io, or set its visibility to Public"
+
+  # ⑥ kali-toolbox: Kali worker / MCP images and the SearXNG MCP server and
+  # relay, linux/amd64 only (the Kali images are about 7 GB each). Built with
+  # the plain Docker builder so the Kali images can start FROM the stock worker
+  # and MCP runtime images built in this same job. Publishes only on a tag push.
+  fork-images:
+    needs: verify-release-pins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Free runner disk space
+        run: bash scripts/free-runner-disk.sh
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build Kali and SearXNG images (push only on a tag)
+        env:
+          PUSH: ${{ github.event_name == 'push' && '1' || '0' }}
+          OWNER_RAW: ${{ github.repository_owner }}
+          REF_NAME: ${{ github.ref_name }}
+          ARTEX_REVISION: ${{ github.sha }}
+        run: |
+          owner="$(printf '%s' "$OWNER_RAW" | tr '[:upper:]' '[:lower:]')"
+          export IMAGE_PREFIX="ghcr.io/${owner}"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            export IMAGE_TAG="${REF_NAME#v}"
+            export ARTEX_VERSION="$REF_NAME"
+            export EXTRA_TAGS="${REF_NAME} sha-${GITHUB_SHA}"
+          else
+            export IMAGE_TAG="build-only"
+            export ARTEX_VERSION="build-only"
+          fi
+          bash scripts/build-fork-images.sh
