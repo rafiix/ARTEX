@@ -6,11 +6,27 @@ Container Registry of this fork, `ghcr.io/rafiix/...`. It only runs in
 `rafiix/ARTEX`; nothing is pushed to the upstream project or to
 `ghcr.io/baarai`.
 
-It works like the upstream release workflow (push a tag, images appear in
-GHCR), with one difference: **the tag must not start with `v`**. A tag such as
-`v0.7.3.1` would also start the upstream `release.yml`, which tries to push to
-`ghcr.io/baarai` and to create a GitHub release. Tags that start with a digit,
-such as `0.7.3.1`, only start `fork-images`.
+It works like the upstream release workflow: push a version tag with the `v`
+prefix, and the images appear in GHCR.
+
+### The upstream `release` workflow also starts
+
+A `v*` tag also starts the upstream `release.yml` in this fork. It is left
+unchanged, and for `v0.7.3.1` its run fails without publishing anything:
+
+- Its first job, `verify-release-pins`, checks that `docker-compose.ghcr.yml`
+  pins the tag's version. The file pins `0.7.3`, the tag says `0.7.3.1`, so
+  this job fails.
+- Every other job depends on it, directly or through another job: `frontend`,
+  `binaries`, `sandbox-images`, the panel image (`docker`) and `release`
+  (which creates the GitHub release). None of them uses `always()`, so they
+  are all skipped.
+
+So a failed `release` run next to a successful `fork-images` run is expected
+and harmless. This holds as long as `docker-compose.ghcr.yml` pins a different
+version than the tag. Do not push a tag equal to that pin (today `v0.7.3`):
+then `release.yml` would continue, try to push images to `ghcr.io/baarai`
+(which fails without access) and could create a GitHub release in this fork.
 
 ## Publish a version
 
@@ -19,16 +35,17 @@ From the `kali-toolbox` branch, after the changes are committed and pushed:
 ```sh
 git checkout kali-toolbox
 git pull
-git tag 0.7.3.1
-git push origin 0.7.3.1
+git tag v0.7.3.1
+git push origin v0.7.3.1
 ```
 
 Then open the **Actions** tab of `rafiix/ARTEX` and watch the `fork-images`
 run. The Kali images are large, so a run takes a while. Accepted tags look like
-`0.7.3.1` or `0.7.4` (digits and dots; an optional suffix such as `0.7.3.1-rc1`
-also works).
+`v0.7.3.1` or `v0.7.4` (an optional suffix such as `v0.7.3.1-rc1` also works).
+Other `v*` tags make the `fork-images` run fail at the tag check.
 
-Each image gets three tags: the version (`0.7.3.1`), `latest`, and
+Each image gets four tags: the version without the `v` (`0.7.3.1`, the same
+style as upstream), the full git tag (`v0.7.3.1`), `latest`, and
 `sha-<commit>`.
 
 | Image | What it is |

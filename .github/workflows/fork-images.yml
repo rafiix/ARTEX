@@ -1,11 +1,17 @@
 # kali-toolbox: build the fork's images and publish them to ghcr.io/rafiix.
 #
-# Like the upstream release workflow, publishing is driven by a tag, but the
-# tag must NOT start with "v": tags "v*" also start the upstream release.yml,
-# which pushes to ghcr.io/baarai and creates a GitHub release. Use tags such as
-# 0.7.3.1 (see docs/FORK_IMAGES.md).
+# Like the upstream release workflow, publishing is driven by a version tag
+# with the "v" prefix, e.g. v0.7.3.1 (see docs/FORK_IMAGES.md):
 #
-#   git checkout kali-toolbox && git tag 0.7.3.1 && git push origin 0.7.3.1
+#   git checkout kali-toolbox && git tag v0.7.3.1 && git push origin v0.7.3.1
+#
+# Images are tagged without the prefix (0.7.3.1), like the upstream GHCR
+# images, plus the full tag (v0.7.3.1), latest and sha-<commit>.
+#
+# Such a tag also starts the upstream release.yml in this fork. That workflow
+# is left unchanged: its first job checks that docker-compose.ghcr.yml pins
+# the tag's version, which fails for v0.7.3.1 (the file pins 0.7.3), and every
+# other job depends on it, so nothing is released or pushed by release.yml.
 #
 # Manual runs (workflow_dispatch) only build and test; they never log in or push.
 name: fork-images
@@ -13,8 +19,7 @@ name: fork-images
 on:
   push:
     tags:
-      # Glob, not regex: a tag starting with a digit and containing two dots.
-      - "[0-9]*.[0-9]*.[0-9]*"
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -62,14 +67,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the tag
         run: |
-          if ! printf '%s' "$GITHUB_REF_NAME" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9A-Za-z.-]+)?$'; then
-            echo "::error::Tag '$GITHUB_REF_NAME' is not a version like 0.7.3.1"
+          if ! printf '%s' "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9A-Za-z.-]+)?$'; then
+            echo "::error::Tag '$GITHUB_REF_NAME' is not a version tag like v0.7.3.1"
             exit 1
           fi
+          version="${GITHUB_REF_NAME#v}"
+          echo "IMAGE_TAG=$version" >> "$GITHUB_ENV"
           defaults="$(grep -oE 'ARTEX_FORK_IMAGE_TAG:-[^}]+' docker-compose.ghcr-fork.yml | sort -u || true)"
           echo "docker-compose.ghcr-fork.yml defaults: ${defaults:-none}"
-          if [ "$defaults" != "ARTEX_FORK_IMAGE_TAG:-${GITHUB_REF_NAME}" ]; then
-            echo "::warning::docker-compose.ghcr-fork.yml default tag differs from ${GITHUB_REF_NAME}; set ARTEX_FORK_IMAGE_TAG=${GITHUB_REF_NAME} in .env when pulling."
+          if [ "$defaults" != "ARTEX_FORK_IMAGE_TAG:-${version}" ]; then
+            echo "::warning::docker-compose.ghcr-fork.yml default tag differs from ${GITHUB_REF_NAME}; set ARTEX_FORK_IMAGE_TAG=${version} in .env when pulling."
           fi
       - name: Free runner disk space
         run: bash scripts/free-runner-disk.sh
@@ -83,10 +90,10 @@ jobs:
         env:
           PUSH: "1"
           IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}
-          IMAGE_TAG: ${{ github.ref_name }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
           ARTEX_VERSION: ${{ github.ref_name }}
           ARTEX_REVISION: ${{ github.sha }}
-          EXTRA_TAGS: sha-${{ github.sha }}
+          EXTRA_TAGS: ${{ github.ref_name }} sha-${{ github.sha }}
         run: |
           export IMAGE_PREFIX="$(printf '%s' "$IMAGE_PREFIX" | tr '[:upper:]' '[:lower:]')"
           bash scripts/build-fork-images.sh
@@ -98,7 +105,7 @@ jobs:
           {
             echo "### Published images (linux/amd64)"
             for n in artex artex-runner artex-worker artex-egress-proxy artex-mcp-runtime artex-worker-kali artex-mcp-kali artex-mcp-searxng artex-searxng-relay; do
-              echo "- \`$prefix/$n:$GITHUB_REF_NAME\`"
+              echo "- \`$prefix/$n:$IMAGE_TAG\`"
             done
             echo
             echo "New GHCR packages are private. See docs/FORK_IMAGES.md for login / visibility."
