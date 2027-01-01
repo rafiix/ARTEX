@@ -1,0 +1,14 @@
+{
+  "kali": {
+    "image": "artex-mcp-kali:local",
+    "command": "/usr/local/bin/kali-mcp-stdio",
+    "args": [],
+    "memory_mib": 2048
+  },
+  "hexstrike": {
+    "image": "artex-mcp-kali:local",
+    "command": "/usr/local/bin/hexstrike-mcp-stdio",
+    "args": [],
+    "memory_mib": 4096
+  }
+}
