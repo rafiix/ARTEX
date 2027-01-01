@@ -151,6 +151,9 @@ ARTEX_LLM_PRIVATE_ENDPOINTS=<ollama-host>:11434
 The Ollama server must listen on an address the panel can reach
 (`OLLAMA_HOST=0.0.0.0` on that server). See also [local-models.md](local-models.md).
 
+Default models of this branch (DeepSeek V4.1 Flash as primary, MiniMax M3.1 Flash
+as failover backup) and the seed script: [LLM_DEFAULTS.md](LLM_DEFAULTS.md).
+
 ## Web search through your own SearXNG
 
 `docker-compose.searxng.yml` adds the mcp-searxng server (HTTP) and a relay that
