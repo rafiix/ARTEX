@@ -84,3 +84,11 @@ rewrite `main`; put fork changes on `kali-toolbox`.
   the repo.
 - **Kali images:** non-GPU and non-GUI packages only; published for amd64
   only.
+
+## License and notices
+
+- Keep `LICENSE` and the upstream copyright notices intact.
+- Update `NOTICE` (the list of modifications and the date) whenever fork
+  changes touch upstream files or add components.
+- New third-party components must be compatible with AGPL-3.0, and their
+  license must be recorded in `NOTICE`.
