@@ -1,0 +1,20 @@
+# kali-toolbox override. Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.kali.yml --profile build-only build artex-worker
+#   docker compose -f docker-compose.yml -f docker-compose.kali.yml up -d
+# Build the Kali MCP image separately (see docs/KALI_TOOLBOX.md).
+services:
+  # Build-only service: builds the Kali worker as artex-worker-kali:local.
+  artex-worker:
+    build:
+      context: .
+      dockerfile: deploy/kali/Dockerfile
+      target: worker
+    image: artex-worker-kali:local
+
+  # Point the runner at the Kali worker.
+  artex-runner:
+    environment:
+      ARTEX_WORKER_IMAGE: artex-worker-kali:local
+      ARTEX_MCP_PROFILES_FILE: /etc/artex/mcp-profiles.json
+    volumes:
+      - ./deploy/kali/mcp-profiles.json:/etc/artex/mcp-profiles.json:ro
