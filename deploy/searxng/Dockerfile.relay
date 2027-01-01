@@ -1,0 +1,13 @@
+# syntax=docker/dockerfile:1
+#
+# kali-toolbox: one-destination TCP relay in front of the owner's SearXNG.
+# The SearXNG MCP container sits on an internal Docker network and can only
+# reach this relay, which forwards to exactly one upstream (host:port) fixed
+# at container start. See docs/SEARXNG_MCP.md.
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+RUN apk add --no-cache socat
+COPY deploy/searxng/relay-entrypoint.sh /usr/local/bin/relay-entrypoint
+RUN chmod 0755 /usr/local/bin/relay-entrypoint
+USER 65534:65534
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/relay-entrypoint"]
