@@ -39,7 +39,7 @@ release v0.7.3 (commit 13afe834). They live on the branch `kali-toolbox`.
   `scripts/pull-fork-images.sh` and `docs/FORK_IMAGES.md` run ARTEX from
   those images.
 - Fork notes for contributors and agents: `AGENTS.md`, `CLAUDE.md`, and this
-  NOTICE file (linked from `README.md`).
+  `NOTICE.md` file (linked from `README.md`).
 
 Third-party components
 ----------------------

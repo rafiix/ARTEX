@@ -8,7 +8,7 @@
 
 **Autonomous penetration testing that keeps its receipts.**
 
-**Modified fork of [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX), maintained by rafiix. See [NOTICE](NOTICE).**
+**Modified fork of [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX), maintained by rafiix. See [NOTICE.md](NOTICE.md).**
 
 
 Self-hosted multi-agent offensive security. A planner explores, workers run real tools,

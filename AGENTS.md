@@ -88,7 +88,7 @@ rewrite `main`; put fork changes on `kali-toolbox`.
 ## License and notices
 
 - Keep `LICENSE` and the upstream copyright notices intact.
-- Update `NOTICE` (the list of modifications and the date) whenever fork
+- Update `NOTICE.md` (the list of modifications and the date) whenever fork
   changes touch upstream files or add components.
 - New third-party components must be compatible with AGPL-3.0, and their
-  license must be recorded in `NOTICE`.
+  license must be recorded in `NOTICE.md`.
